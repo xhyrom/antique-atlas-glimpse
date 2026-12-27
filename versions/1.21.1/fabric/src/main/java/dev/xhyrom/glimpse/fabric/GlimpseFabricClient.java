@@ -1,6 +1,9 @@
 package dev.xhyrom.glimpse.fabric;
 
+import dev.xhyrom.glimpse.client.HudRenderer;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -9,6 +12,8 @@ public final class GlimpseFabricClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		LOGGER.info("[Antique Atlas: Glimpse] Initialized.");
+		HudRenderCallback.EVENT.register((context, counter) ->
+			HudRenderer.renderIfVisible(context, counter.getTickDelta(false), MinecraftClient.getInstance().getDebugHud().shouldShowDebugHud()));
+		LOGGER.info("[Antique Atlas: Glimpse] Initialized minimap HUD.");
 	}
 }

@@ -8,6 +8,7 @@
     "xhyrom"
   ],
   "license": "LGPL-3.0-or-later",
+  "icon": "assets/antique_atlas_glimpse/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [

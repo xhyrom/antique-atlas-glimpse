@@ -43,3 +43,6 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# minecraft logs accidentally written outside run/
+logs/
