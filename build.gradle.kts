@@ -4,6 +4,7 @@ import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.tasks.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
@@ -94,6 +95,10 @@ val targetProjects = glimpseTargets.map { target ->
                 sourceSet(mainSourceSet)
             }
         }
+    }
+
+    targetProject.tasks.named<Jar>("jar") {
+        from(rootProject.file("LICENSE"))
     }
 
     targetProject.tasks.named<ProcessResources>("processResources") {
