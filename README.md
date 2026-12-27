@@ -21,7 +21,7 @@ Antique Atlas 4 shows your map when you open the book. Glimpse keeps a piece of 
 - **Rotating map**: you stay in the centre facing up and the world turns around you. Set `rotate = false` for a north-up map with a rotating player arrow.
 - **Same map as the book**: Glimpse draws the atlas's own tiles and markers. It does not scan the world itself, so what you have not explored stays blank parchment.
 - **Markers**: waypoints and structure markers show on the HUD. Ones outside the view stick to the edge, slightly faded.
-- **Players**: other players whose position Surveyor shares with you show up the same way.
+- **Players**: other players whose position Surveyor shares with you show up the same way. Offline players are not shown.
 - **Compass and coordinates**: N/E/S/W turn with the map, and your `x, y, z` sit under the frame.
 - The HUD hides while a screen is open (inventory, chat, the atlas itself), with the debug screen (`F3`) and with the HUD hidden (`F1`).
 
@@ -29,7 +29,7 @@ Automatic cave maps underground, using [Antique Atlas: Caverns](https://github.c
 
 ## How do I use it?
 
-Install it and join a world. The minimap appears once the atlas has something to show.
+Install it and join a world. The minimap appears in the top-right corner, blank parchment until you have explored.
 
 | Key | Action |
 | --- | --- |
@@ -48,7 +48,7 @@ Glimpse is configured from `config/antique-atlas-glimpse.toml`:
 | `enabled` | `true` | Whether the minimap is shown. |
 | `mapSize` | `96` | Side length of the map in GUI-scaled pixels (48–192). |
 | `zoom` | `1.0` | GUI-scaled pixels per block (0.5–3.0, higher is closer). |
-| `margin` | `8` | Distance from the top and right screen edges (0–64). |
+| `margin` | `8` | Distance from the top and right screen edges (0–64). The map moves lower while status effect icons are shown. |
 | `rotate` | `true` | Rotate the map with your facing direction. |
 | `showCompass` | `true` | Draw the N/E/S/W letters. |
 | `showCoordinates` | `true` | Draw the coordinates tag. |
