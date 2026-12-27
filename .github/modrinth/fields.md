@@ -2,7 +2,7 @@
 
 - **Title:** Antique Atlas: Glimpse
 - **URL slug:** `antique-atlas-glimpse`
-- **Summary:** A live north-up minimap HUD for Antique Atlas 4 in the same ink-on-parchment style, with automatic cave views when Antique Atlas: Caverns is installed.
+- **Summary:** Adds a minimap and HUD to Antique Atlas 4.
 - **Project type:** Mod
 - **Categories:** `adventure`, `utility`
 - **Environment:** Client only (no server install needed)
