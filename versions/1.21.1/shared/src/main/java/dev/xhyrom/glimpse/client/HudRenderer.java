@@ -67,6 +67,9 @@ public final class HudRenderer {
 			HudChrome.drawBackdrop(context, layout, map);
 			HudLayers.dispatch(layerContext, renderContext, HudLayer::render)
 				.ifPresent(layer -> renderedLayer[0] = layer);
+			HudLayer activeLayer = renderedLayer[0];
+			if (config.showMarkers) HudOverlays.drawMarkers(renderContext, activeLayer == null || activeLayer.showsStructureMarkers());
+			if (config.showPlayers) HudOverlays.drawFriends(renderContext);
 			HudChrome.drawPlayerArrow(context, layout, HudMath.playerArrowRotation(yaw, config.rotate));
 		});
 		HudChrome.drawFrame(context, layout);

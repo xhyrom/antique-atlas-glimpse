@@ -2,6 +2,7 @@ package dev.xhyrom.glimpse.fabric;
 
 import dev.xhyrom.glimpse.GlimpseConfig;
 import dev.xhyrom.glimpse.api.HudLayers;
+import dev.xhyrom.glimpse.client.CavernsHudLayer;
 import dev.xhyrom.glimpse.client.GlimpseKeybinds;
 import dev.xhyrom.glimpse.client.HudRenderer;
 import dev.xhyrom.glimpse.client.SurfaceAtlasLayer;
@@ -19,6 +20,7 @@ public final class GlimpseFabricClient implements ClientModInitializer {
 		GlimpseConfig.get();
 		GlimpseKeybinds.init();
 		HudLayers.register(new SurfaceAtlasLayer());
+		HudLayers.register(new CavernsHudLayer());
 		HudRenderCallback.EVENT.register((context, counter) ->
 			HudRenderer.renderIfVisible(context, counter.getTickDelta(false), MinecraftClient.getInstance().getDebugHud().shouldShowDebugHud()));
 		LOGGER.info("[Antique Atlas: Glimpse] Initialized minimap HUD.");

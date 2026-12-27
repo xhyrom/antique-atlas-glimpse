@@ -37,9 +37,9 @@ public class GlimpseConfig extends WrappedConfig {
 	@Comment("Distance from the top and right screen edges in GUI-scaled pixels (0 - 64).")
 	public int margin = 8;
 
-	@Comment("Rotate the map with the player's facing direction (Xaero-style).")
-	@Comment("Set to false for a north-up map with a rotating player arrow.")
-	public boolean rotate = true;
+	@Comment("Rotate the map with the player's facing direction.")
+	@Comment("False keeps the map north-up and turns the player arrow instead.")
+	public boolean rotate = false;
 
 	@Comment("Draw the N/E/S/W compass letters around the frame.")
 	public boolean showCompass = true;
@@ -52,6 +52,10 @@ public class GlimpseConfig extends WrappedConfig {
 
 	@Comment("Draw other online players in the current dimension.")
 	public boolean showPlayers = true;
+
+	@Comment("Show Antique Atlas: Caverns' Caves at Y layer on the HUD while underground.")
+	@Comment("Requires the Antique Atlas: Caverns mod; ignored when it is not installed.")
+	public boolean autoCaves = true;
 
 	public int safeMapSize() {
 		return HudMath.clampMapSize(mapSize);

@@ -9,8 +9,18 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GlimpseConfigTest {
+	@Test
+	void defaultsToNorthUpWithAutoCaves(@TempDir Path directory) {
+		GlimpseConfig config = GlimpseConfig.load(directory, "defaults");
+
+		assertFalse(config.rotate);
+		assertTrue(config.autoCaves);
+		assertTrue(config.enabled);
+	}
+
 	@Test
 	void outOfRangeValuesLoadAndAreClamped(@TempDir Path directory) throws IOException {
 		Files.writeString(directory.resolve("out-of-range.toml"), "mapSize = 500\nmargin = -5\nzoom = 40.0\n");

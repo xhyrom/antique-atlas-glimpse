@@ -18,4 +18,9 @@ public interface HudLayer {
 	default @Nullable Text badge(HudLayerContext context) {
 		return null;
 	}
+
+	/** Whether surface structure markers make sense on this layer. Waypoints and players are always drawn. */
+	default boolean showsStructureMarkers() {
+		return true;
+	}
 }
