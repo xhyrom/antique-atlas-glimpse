@@ -16,6 +16,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 
@@ -38,7 +39,7 @@ public final class HudRenderer {
 		int mapSize = config.safeMapSize();
 		int margin = config.safeMargin();
 		double zoom = config.safeZoom();
-		HudLayout layout = HudLayout.compute(context.getScaledWindowWidth(), mapSize, margin, GlimpseConstants.FRAME_BORDER);
+		HudLayout layout = HudLayout.compute(context.getScaledWindowWidth(), mapSize, margin, GlimpseConstants.FRAME_BORDER, topOffset(player, margin));
 
 		double playerX = MathHelper.lerp(tickDelta, player.prevX, player.getX());
 		double playerZ = MathHelper.lerp(tickDelta, player.prevZ, player.getZ());
@@ -76,5 +77,16 @@ public final class HudRenderer {
 		}
 		if (config.showCoordinates) HudChrome.drawCoordinates(context, layout, player);
 		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+	}
+
+	private static int topOffset(ClientPlayerEntity player, int margin) {
+		boolean beneficial = false;
+		boolean harmful = false;
+		for (StatusEffectInstance effect : player.getStatusEffects()) {
+			if (!effect.shouldShowIcon()) continue;
+			if (effect.getEffectType().value().isBeneficial()) beneficial = true;
+			else harmful = true;
+		}
+		return HudLayout.topOffset(margin, beneficial, harmful);
 	}
 }
