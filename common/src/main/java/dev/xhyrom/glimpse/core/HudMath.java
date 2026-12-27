@@ -57,13 +57,6 @@ public final class HudMath {
 		return new int[]{minChunkX, minChunkZ, maxChunkX, maxChunkZ};
 	}
 
-	public static int[] viewportScissor(int innerX, int innerY, int innerSize, double scaleFactor, int framebufferHeight) {
-		int size = (int) Math.round(innerSize * scaleFactor);
-		int x = (int) Math.round(innerX * scaleFactor);
-		int y = framebufferHeight - (int) Math.round((innerY + innerSize) * scaleFactor);
-		return new int[]{x, y, size, size};
-	}
-
 	public static double clampZoom(double zoom) {
 		if (Double.isNaN(zoom)) return GlimpseConstants.DEFAULT_ZOOM;
 		return Math.max(GlimpseConstants.MIN_ZOOM, Math.min(GlimpseConstants.MAX_ZOOM, zoom));

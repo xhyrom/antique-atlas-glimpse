@@ -1,6 +1,7 @@
 package dev.xhyrom.glimpse.api;
 
 import dev.xhyrom.glimpse.core.HudMath;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HudLayersTest {
@@ -110,6 +112,51 @@ class HudLayersTest {
 		Optional<HudLayer> rendered = HudLayers.dispatch(context(), null, (layer, renderContext) -> layer.render(renderContext));
 
 		assertTrue(rendered.isEmpty());
+	}
+
+	@Test
+	void dispatchFallsBackWhenALayerWasBuiltAgainstAnotherVersion() {
+		HudLayers.register(layer("surface", 0, true, false, false));
+		HudLayers.register(layer("outdated", 10, true, false, false));
+
+		Optional<HudLayer> rendered = HudLayers.dispatch(context(), null, (layer, renderContext) -> {
+			if (layer.id().getPath().equals("outdated")) throw new NoSuchMethodError("gone");
+		});
+
+		assertEquals(Optional.of("surface"), rendered.map(layer -> layer.id().getPath()));
+	}
+
+	@Test
+	void failingBadgeIsAskedOnceAndHidden() {
+		Identifier identifier = Identifier.of("glimpse_test", "bad_badge");
+		registered.add(identifier);
+		HudLayer layer = new HudLayer() {
+			@Override
+			public Identifier id() {
+				return identifier;
+			}
+
+			@Override
+			public boolean isActive(HudLayerContext context) {
+				return true;
+			}
+
+			@Override
+			public void render(HudLayerRenderContext context) {
+			}
+
+			@Override
+			public Text badge(HudLayerContext context) {
+				calls.add("badge");
+				throw new IllegalStateException("badge boom");
+			}
+		};
+		HudLayers.register(layer);
+
+		assertNull(HudLayers.badge(layer, context()));
+		assertNull(HudLayers.badge(layer, context()));
+		assertEquals(List.of("badge"), calls);
+		assertEquals(Optional.of(layer), HudLayers.active(context()));
 	}
 
 	@Test

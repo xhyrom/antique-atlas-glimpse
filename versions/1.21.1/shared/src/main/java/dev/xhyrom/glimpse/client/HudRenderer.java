@@ -18,13 +18,8 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import org.jetbrains.annotations.Nullable;
 
 public final class HudRenderer {
-	private static final Logger LOGGER = LogManager.getLogger("Antique Atlas: Glimpse");
-
 	private HudRenderer() {
 	}
 
@@ -67,7 +62,7 @@ public final class HudRenderer {
 
 		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 		HudLayer[] renderedLayer = new HudLayer[1];
-		map.withClip(() -> {
+		map.withClip(context, () -> {
 			HudChrome.drawBackdrop(context, layout, map);
 			HudLayers.dispatch(layerContext, renderContext, HudLayer::render)
 				.ifPresent(layer -> renderedLayer[0] = layer);
@@ -76,19 +71,10 @@ public final class HudRenderer {
 		HudChrome.drawFrame(context, layout);
 		if (config.showCompass) HudChrome.drawCompass(context, layout, rotation);
 		if (renderedLayer[0] != null) {
-			Text badge = badgeOf(renderedLayer[0], layerContext);
+			Text badge = HudLayers.badge(renderedLayer[0], layerContext);
 			if (badge != null) HudChrome.drawBadge(context, layout, badge);
 		}
 		if (config.showCoordinates) HudChrome.drawCoordinates(context, layout, player);
 		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-	}
-
-	private static @Nullable Text badgeOf(HudLayer layer, HudLayerContext context) {
-		try {
-			return layer.badge(context);
-		} catch (RuntimeException e) {
-			LOGGER.warn("[Antique Atlas: Glimpse] HUD layer '{}' failed while building its badge; hiding the badge.", layer.id(), e);
-			return null;
-		}
 	}
 }

@@ -1,5 +1,6 @@
 package dev.xhyrom.glimpse.api;
 
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -24,6 +25,7 @@ public final class HudLayers {
 	private static final Logger LOGGER = LogManager.getLogger("Antique Atlas: Glimpse");
 	private static final List<HudLayer> LAYERS = new CopyOnWriteArrayList<>();
 	private static final Set<Identifier> FAILED = ConcurrentHashMap.newKeySet();
+	private static final Set<Identifier> FAILED_BADGES = ConcurrentHashMap.newKeySet();
 
 	private HudLayers() {
 	}
@@ -33,6 +35,7 @@ public final class HudLayers {
 		Objects.requireNonNull(layer.id(), "layer.id");
 		LAYERS.removeIf(existing -> existing.id().equals(layer.id()));
 		FAILED.remove(layer.id());
+		FAILED_BADGES.remove(layer.id());
 		LAYERS.add(layer);
 	}
 
@@ -40,6 +43,7 @@ public final class HudLayers {
 		if (id == null) return;
 		LAYERS.removeIf(existing -> existing.id().equals(id));
 		FAILED.remove(id);
+		FAILED_BADGES.remove(id);
 	}
 
 	public static List<HudLayer> snapshot() {
@@ -75,24 +79,36 @@ public final class HudLayers {
 			try {
 				action.accept(layer, renderContext);
 				return Optional.of(layer);
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | LinkageError e) {
 				fail(layer, "render", e);
 			}
 		}
 		return Optional.empty();
 	}
 
+	/** The layer's badge, or null once building it has failed. */
+	public static @Nullable Text badge(HudLayer layer, HudLayerContext context) {
+		if (FAILED_BADGES.contains(layer.id())) return null;
+		try {
+			return layer.badge(context);
+		} catch (RuntimeException | LinkageError e) {
+			FAILED_BADGES.add(layer.id());
+			LOGGER.warn("[Antique Atlas: Glimpse] HUD layer '{}' failed while building its badge; hiding the badge.", layer.id(), e);
+			return null;
+		}
+	}
+
 	private static boolean isActive(HudLayer layer, HudLayerContext context) {
 		if (FAILED.contains(layer.id())) return false;
 		try {
 			return layer.isActive(context);
-		} catch (RuntimeException e) {
+		} catch (RuntimeException | LinkageError e) {
 			fail(layer, "activation", e);
 			return false;
 		}
 	}
 
-	private static void fail(HudLayer layer, String phase, RuntimeException e) {
+	private static void fail(HudLayer layer, String phase, Throwable e) {
 		if (FAILED.add(layer.id())) {
 			LOGGER.warn("[Antique Atlas: Glimpse] HUD layer '{}' failed during {}; disabling it and falling back.", layer.id(), phase, e);
 		}

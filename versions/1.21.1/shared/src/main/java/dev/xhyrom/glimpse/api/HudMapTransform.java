@@ -1,9 +1,7 @@
 package dev.xhyrom.glimpse.api;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.xhyrom.glimpse.core.HudMath;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
 
@@ -46,20 +44,21 @@ public final class HudMapTransform {
 		return new HudMath.Point(viewport.centerX() + rotated.x(), viewport.centerY() + rotated.y());
 	}
 
-	public void withClip(Runnable action) {
-		Window window = MinecraftClient.getInstance().getWindow();
-		int[] scissor = HudMath.viewportScissor(
+	/**
+	 * Runs {@code action} clipped to the map. Uses {@link DrawContext}'s scissor
+	 * stack, so a layer may nest its own clip inside this one.
+	 */
+	public void withClip(DrawContext context, Runnable action) {
+		context.enableScissor(
 			viewport.innerX(),
 			viewport.innerY(),
-			viewport.innerSize(),
-			window.getScaleFactor(),
-			window.getFramebufferHeight()
+			viewport.innerRight(),
+			viewport.innerBottom()
 		);
-		RenderSystem.enableScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
 		try {
 			action.run();
 		} finally {
-			RenderSystem.disableScissor();
+			context.disableScissor();
 		}
 	}
 

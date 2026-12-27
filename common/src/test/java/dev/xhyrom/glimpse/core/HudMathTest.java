@@ -107,11 +107,6 @@ class HudMathTest {
 	}
 
 	@Test
-	void scissorIsBottomLeftFramebufferSpace() {
-		assertArrayEquals(new int[]{600, 744, 288, 288}, HudMath.viewportScissor(200, 16, 96, 3.0, 1080));
-	}
-
-	@Test
 	void zoomAndSizeClamp() {
 		assertEquals(0.5, HudMath.clampZoom(0.1), EPS);
 		assertEquals(3.0, HudMath.clampZoom(9), EPS);
