@@ -1,0 +1,43 @@
+name: Build
+
+on:
+  - push
+  - pull_request
+
+jobs:
+  gradle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        run: ./gradlew test build --console=plain
+
+      - name: Verify built mod jars
+        run: |
+          jars=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar')
+          if [ -z "$jars" ]; then
+            echo "No built mod jars found"
+            exit 1
+          fi
+          echo "$jars"
+
+      - name: Upload built mod jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-jars
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
+          if-no-files-found: error
