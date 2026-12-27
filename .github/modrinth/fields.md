@@ -15,6 +15,7 @@
 - **Required dependencies:** `antique-atlas-4`, `surveyor`, `fabric-api`
 - **Optional dependencies:** `antique-atlas-caverns`
 - **Links:** GitHub `https://github.com/xhyrom/antique-atlas-glimpse`, issues `https://github.com/xhyrom/antique-atlas-glimpse/issues`, Ko-fi `https://ko-fi.com/xhyrom`
+- **CurseForge:** `https://www.curseforge.com/minecraft/mc-mods/antique-atlas-glimpse`
 
 ## Gallery upload order
 
@@ -38,6 +39,8 @@ The Gradle `publishMods` plugin reads credentials from Gradle properties (`~/.gr
 
 - `modrinth.token` / `MODRINTH_TOKEN` — Modrinth personal access token with `project:write` permission
 - `modrinth.projectId` / `MODRINTH_PROJECT_ID` — the ID of the Modrinth project after it is created
+- `curseforge.token` / `CURSEFORGE_TOKEN` — CurseForge API token
+- `curseforge.projectId` / `CURSEFORGE_PROJECT_ID` — the numeric project ID after the CurseForge project is created
 - `github.token` / `GITHUB_TOKEN` / `GH_TOKEN` — GitHub token with contents write access for the GitHub release
 
 Then run:
@@ -46,6 +49,6 @@ Then run:
 ./gradlew test build publishMods
 ```
 
-`publishMods` publishes the remapped jar to Modrinth and creates a GitHub release tagged `v0.1.0`.
+`publishMods` publishes the remapped jar to Modrinth and CurseForge and creates a GitHub release tagged `v0.1.0`.
 
 > If you paste the README description with `raw.githubusercontent.com` image URLs, the repository must be public, or upload the gallery images separately and use their Modrinth CDN URLs instead.

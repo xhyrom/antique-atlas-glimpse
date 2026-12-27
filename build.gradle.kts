@@ -77,6 +77,10 @@ publishMods {
         .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
     val modrinthProjectId = providers.gradleProperty("modrinth.projectId")
         .orElse(providers.environmentVariable("MODRINTH_PROJECT_ID"))
+    val curseforgeToken = providers.gradleProperty("curseforge.token")
+        .orElse(providers.environmentVariable("CURSEFORGE_TOKEN"))
+    val curseforgeProjectId = providers.gradleProperty("curseforge.projectId")
+        .orElse(providers.environmentVariable("CURSEFORGE_PROJECT_ID"))
     val githubToken = providers.gradleProperty("github.token")
         .orElse(providers.environmentVariable("GITHUB_TOKEN"))
         .orElse(providers.environmentVariable("GH_TOKEN"))
@@ -92,6 +96,22 @@ publishMods {
         minecraftVersions.add(minecraftVersion)
         modLoaders.add("fabric")
         modLoaders.add("quilt")
+        requires("antique-atlas-4")
+        requires("surveyor")
+        requires("fabric-api")
+        optional("antique-atlas-caverns")
+    }
+
+    curseforge("curseforge") {
+        accessToken.set(curseforgeToken)
+        projectId.set(curseforgeProjectId)
+        clientRequired.set(true)
+        serverRequired.set(false)
+        file.set(remapJarFile)
+        version.set("$modVersion+$minecraftVersion")
+        displayName = "Antique Atlas: Glimpse $modVersion+$minecraftVersion"
+        minecraftVersions.add(minecraftVersion)
+        modLoaders.add("fabric")
         requires("antique-atlas-4")
         requires("surveyor")
         requires("fabric-api")
