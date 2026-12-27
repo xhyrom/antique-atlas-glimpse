@@ -4,7 +4,10 @@ import dev.xhyrom.glimpse.core.HudMath;
 import folk.sisby.kaleido.api.WrappedConfig;
 import folk.sisby.kaleido.lib.quiltconfig.api.annotations.Comment;
 import folk.sisby.kaleido.lib.quiltconfig.api.annotations.IntegerRange;
+import folk.sisby.kaleido.lib.quiltconfig.api.values.TrackedValue;
 import net.fabricmc.loader.api.FabricLoader;
+
+import java.util.List;
 
 @SuppressWarnings("CanBeFinal")
 public class GlimpseConfig extends WrappedConfig {
@@ -55,5 +58,26 @@ public class GlimpseConfig extends WrappedConfig {
 
 	public int safeMargin() {
 		return HudMath.clampMargin(margin);
+	}
+
+	/**
+	 * Runtime updates must go through Kaleido's tracked values so the wrapped
+	 * field and the value written by {@link #save()} stay in sync.
+	 */
+	public void setEnabled(boolean value) {
+		setTracked("enabled", value);
+	}
+
+	public void setZoom(double value) {
+		setTracked("zoom", HudMath.clampZoom(value));
+	}
+
+	@SuppressWarnings("unchecked")
+	private <T> void setTracked(String key, T value) {
+		TrackedValue<T> tracked = (TrackedValue<T>) getValue(List.of(key));
+		if (tracked == null) {
+			throw new IllegalStateException("Missing config value: " + key);
+		}
+		tracked.setValue(value);
 	}
 }
