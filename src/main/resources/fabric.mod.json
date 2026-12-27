@@ -3,7 +3,7 @@
   "id": "antique_atlas_glimpse",
   "version": "${version}",
   "name": "Antique Atlas: Glimpse",
-  "description": "Rotating minimap HUD in Antique Atlas 4's ink-on-parchment style.",
+  "description": "North-up minimap HUD for Antique Atlas 4 in the same ink-on-parchment atlas style, with automatic cave views via Antique Atlas: Caverns.",
   "authors": [
     "xhyrom"
   ],

@@ -1,134 +1,137 @@
-import net.fabricmc.loom.api.LoomGradleExtensionAPI
-import org.gradle.api.plugins.ExtraPropertiesExtension
-import org.gradle.api.plugins.JavaPluginExtension
-import org.gradle.api.tasks.SourceSetContainer
+import net.fabricmc.loom.task.RemapJarTask
 import org.gradle.api.tasks.compile.JavaCompile
-import org.gradle.api.tasks.testing.Test
-import org.gradle.jvm.tasks.Jar
-import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
-    base
-    id("fabric-loom") version "1.13.6" apply false
+    java
+    id("fabric-loom") version "1.13.6"
+    id("me.modmuss50.mod-publish-plugin") version "1.1.0"
 }
 
 val modVersion: String = property("mod_version") as String
-val archivesBaseName: String = property("archives_base_name") as String
-val kaleidoVersion = "0.3.3+1.3.2"
+val minecraftVersion = "1.21.1"
 
 group = "dev.xhyrom.glimpse"
-version = modVersion
+version = "$modVersion+$minecraftVersion"
 
-@Suppress("UNCHECKED_CAST")
-val glimpseTargets = gradle.extensions.getByType(ExtraPropertiesExtension::class.java)
-    .get("glimpseTargets") as List<Map<String, Any?>>
+base {
+    archivesName.set("antique_atlas_glimpse")
+}
 
-subprojects {
-    apply(plugin = "java")
+repositories {
+    maven("https://repo.sleeping.town/")
+    mavenCentral()
+}
 
-    group = rootProject.group
-    version = rootProject.version
+dependencies {
+    minecraft("com.mojang:minecraft:$minecraftVersion")
+    mappings("net.fabricmc:yarn:1.21.1+build.3:v2")
+    modImplementation("net.fabricmc:fabric-loader:0.16.14")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:0.115.6+1.21.1")
+    modImplementation("folk.sisby:antique-atlas:3.1.2+1.21")
+    modImplementation("folk.sisby:surveyor:1.1.2+1.21")
+    implementation("folk.sisby:kaleido-config:0.3.3+1.3.2")
 
-    repositories {
-        maven("https://repo.sleeping.town/")
-        mavenCentral()
-    }
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
 
-    extensions.configure<JavaPluginExtension> {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    tasks.withType<JavaCompile>().configureEach {
-        options.encoding = "UTF-8"
-        options.release.set(17)
-    }
-
-    dependencies {
-        add("testImplementation", "org.junit.jupiter:junit-jupiter:5.11.4")
-        add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher")
-    }
-
-    tasks.withType<Test>().configureEach {
-        useJUnitPlatform()
+loom {
+    mods {
+        register("antique_atlas_glimpse") {
+            sourceSet(sourceSets["main"])
+        }
     }
 }
 
-val targetProjects = glimpseTargets.map { target ->
-    val minecraft = target["minecraft"] as String
-    val loader = target["loader"] as String
-    val targetPath = ":targets:$minecraft-$loader"
-    val targetProject = project(targetPath)
-
-    targetProject.version = "$modVersion+$minecraft"
-    targetProject.pluginManager.apply("fabric-loom")
-    targetProject.base {
-        archivesName.set(archivesBaseName)
-    }
-
-    targetProject.extensions.configure<SourceSetContainer> {
-        named("main") {
-            java.srcDir(rootProject.file("common/src/main/java"))
-            resources.srcDir(rootProject.file("common/src/main/resources"))
-            java.srcDir(rootProject.file("versions/$minecraft/shared/src/main/java"))
-            resources.srcDir(rootProject.file("versions/$minecraft/shared/src/main/resources"))
-        }
-        named("test") {
-            java.srcDir(rootProject.file("versions/$minecraft/shared/src/test/java"))
-        }
-    }
-
-    targetProject.dependencies.apply {
-        add("minecraft", "com.mojang:minecraft:$minecraft")
-        add("mappings", "net.fabricmc:yarn:${target["yarn"]}:v2")
-        add("modImplementation", "net.fabricmc:fabric-loader:${target["fabricLoader"]}")
-        add("modImplementation", "net.fabricmc.fabric-api:fabric-api:${target["fabricApi"]}")
-        add("modImplementation", "folk.sisby:antique-atlas:${target["antiqueAtlas"]}")
-        add("modImplementation", "folk.sisby:surveyor:${target["surveyor"]}")
-        add("implementation", "folk.sisby:kaleido-config:$kaleidoVersion")
-    }
-
-    val mainSourceSet = targetProject.extensions.getByType<SourceSetContainer>().getByName("main")
-    targetProject.extensions.configure<LoomGradleExtensionAPI>("loom") {
-        mods {
-            register("antique_atlas_glimpse") {
-                sourceSet(mainSourceSet)
-            }
-        }
-    }
-
-    targetProject.tasks.named<Jar>("jar") {
-        from(rootProject.file("LICENSE"))
-    }
-
-    targetProject.tasks.named<ProcessResources>("processResources") {
-        inputs.property("version", targetProject.version)
-        filesMatching("fabric.mod.json") {
-            expand("version" to targetProject.version)
-        }
-    }
-
-    targetProject
+tasks.test {
+    useJUnitPlatform()
 }
 
-val collectJars = tasks.register<Copy>("collectJars") {
-    group = "build"
-    description = "Collects the built mod jars for all targets into build/libs"
-    targetProjects.forEach { targetProject ->
-        dependsOn("${targetProject.path}:remapJar")
-        from(targetProject.layout.buildDirectory.dir("libs")) {
-            include("*.jar")
-            exclude("*-sources.jar", "*-dev.jar")
+tasks.processResources {
+    inputs.property("version", project.version)
+    filesMatching("fabric.mod.json") {
+        expand("version" to project.version)
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release.set(17)
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.jar {
+    from("LICENSE")
+}
+
+publishMods {
+    type = STABLE
+    changelog = getLatestChangelog()
+    version = "$modVersion+$minecraftVersion"
+
+    val modrinthToken = providers.gradleProperty("modrinth.token")
+        .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
+    val modrinthProjectId = providers.gradleProperty("modrinth.projectId")
+        .orElse(providers.environmentVariable("MODRINTH_PROJECT_ID"))
+    val githubToken = providers.gradleProperty("github.token")
+        .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+        .orElse(providers.environmentVariable("GH_TOKEN"))
+
+    val remapJarFile = tasks.named<RemapJarTask>("remapJar").flatMap { it.archiveFile }
+
+    modrinth("modrinth") {
+        accessToken.set(modrinthToken)
+        projectId.set(modrinthProjectId)
+        file.set(remapJarFile)
+        version.set("$modVersion+$minecraftVersion")
+        displayName = "Antique Atlas: Glimpse $modVersion+$minecraftVersion"
+        minecraftVersions.add(minecraftVersion)
+        modLoaders.add("fabric")
+        modLoaders.add("quilt")
+        requires("antique-atlas-4")
+        requires("surveyor")
+        requires("fabric-api")
+        optional("antique-atlas-caverns")
+    }
+
+    github("github") {
+        accessToken.set(githubToken)
+        repository.set("xhyrom/antique-atlas-glimpse")
+        commitish.set("develop")
+        file.set(remapJarFile)
+        version.set("$modVersion+$minecraftVersion")
+        tagName.set("v$modVersion")
+        displayName = "Antique Atlas: Glimpse $modVersion for Minecraft $minecraftVersion"
+    }
+}
+
+fun getLatestChangelog(): String {
+    val lines = rootProject.rootDir.resolve("CHANGELOG.md").readLines()
+    val changelogLines = mutableListOf<String>()
+    var inSegment = false
+
+    for (line in lines) {
+        if (line.startsWith("## ")) {
+            if (inSegment) break
+            inSegment = true
+        }
+        if (inSegment) {
+            changelogLines += line
         }
     }
-    into(layout.buildDirectory.dir("libs"))
+
+    return changelogLines.joinToString("\n").trim()
 }
 
-tasks.named("build") {
-    dependsOn(subprojects.map { "${it.path}:build" })
-    dependsOn(collectJars)
-}
+tasks.register("viewLatestChangelog") {
+    group = "documentation"
+    description = "Print the topmost single version section from the full CHANGELOG.md file."
 
-tasks.named("check") {
-    dependsOn(subprojects.map { "${it.path}:check" })
+    doLast {
+        println(getLatestChangelog())
+    }
 }
