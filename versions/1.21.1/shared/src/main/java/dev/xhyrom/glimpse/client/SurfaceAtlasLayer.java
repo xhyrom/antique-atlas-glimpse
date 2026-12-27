@@ -156,9 +156,8 @@ public final class SurfaceAtlasLayer implements HudLayer {
 		HudViewport viewport = context.viewport();
 		for (Map.Entry<UUID, PlayerSummary> entry : AntiqueAtlas.getOrderedFriends().entrySet()) {
 			UUID uuid = entry.getKey();
-			if (uuid.equals(selfUuid)) continue;
 			PlayerSummary friend = entry.getValue();
-			if (friend == null || !friend.dimension().equals(world.getRegistryKey())) continue;
+			if (!FriendFilter.isShown(uuid, selfUuid, friend, world.getRegistryKey())) continue;
 
 			HudMath.Point point = context.map().project(friend.pos().getX(), friend.pos().getZ());
 			HudMath.ClampResult clamp = HudMath.clamp(
