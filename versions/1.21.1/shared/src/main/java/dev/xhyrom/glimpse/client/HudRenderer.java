@@ -39,7 +39,7 @@ public final class HudRenderer {
 		ClientWorld world = client.world;
 		if (player == null || world == null) return;
 
-		GlimpseConfig config = GlimpseConfig.INSTANCE;
+		GlimpseConfig config = GlimpseConfig.get();
 		int mapSize = config.safeMapSize();
 		int margin = config.safeMargin();
 		double zoom = config.safeZoom();

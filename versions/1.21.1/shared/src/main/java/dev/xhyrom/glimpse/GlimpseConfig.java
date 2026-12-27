@@ -3,33 +3,38 @@ package dev.xhyrom.glimpse;
 import dev.xhyrom.glimpse.core.HudMath;
 import folk.sisby.kaleido.api.WrappedConfig;
 import folk.sisby.kaleido.lib.quiltconfig.api.annotations.Comment;
-import folk.sisby.kaleido.lib.quiltconfig.api.annotations.IntegerRange;
 import folk.sisby.kaleido.lib.quiltconfig.api.values.TrackedValue;
 import net.fabricmc.loader.api.FabricLoader;
 
+import java.nio.file.Path;
 import java.util.List;
 
 @SuppressWarnings("CanBeFinal")
 public class GlimpseConfig extends WrappedConfig {
-	public static final GlimpseConfig INSTANCE = WrappedConfig.createToml(
-		FabricLoader.getInstance().getConfigDir(),
-		"",
-		"antique-atlas-glimpse",
-		GlimpseConfig.class
-	);
+	public static GlimpseConfig get() {
+		return Holder.INSTANCE;
+	}
+
+	/** Kaleido accepts each id only once per JVM. */
+	static GlimpseConfig load(Path configDir, String id) {
+		return WrappedConfig.createToml(configDir, "", id, GlimpseConfig.class);
+	}
+
+	/** Keeps class loading free of Fabric Loader, so {@link #load} is usable in tests. */
+	private static final class Holder {
+		private static final GlimpseConfig INSTANCE = load(FabricLoader.getInstance().getConfigDir(), "antique-atlas-glimpse");
+	}
 
 	@Comment("Whether the minimap HUD is shown.")
 	public boolean enabled = true;
 
-	@Comment("Side length of the inner map in GUI-scaled pixels.")
-	@IntegerRange(min = 48, max = 192)
+	@Comment("Side length of the inner map in GUI-scaled pixels (48 - 192).")
 	public int mapSize = 96;
 
 	@Comment("Zoom in GUI-scaled pixels per block (0.5 = wider view, 3.0 = closer).")
 	public double zoom = 1.0;
 
-	@Comment("Distance from the top and right screen edges in GUI-scaled pixels.")
-	@IntegerRange(min = 0, max = 64)
+	@Comment("Distance from the top and right screen edges in GUI-scaled pixels (0 - 64).")
 	public int margin = 8;
 
 	@Comment("Rotate the map with the player's facing direction (Xaero-style).")

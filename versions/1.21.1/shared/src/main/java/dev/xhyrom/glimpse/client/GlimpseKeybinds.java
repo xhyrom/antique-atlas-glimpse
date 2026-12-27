@@ -27,7 +27,7 @@ public final class GlimpseKeybinds {
 	}
 
 	private static void tick(MinecraftClient client) {
-		GlimpseConfig config = GlimpseConfig.INSTANCE;
+		GlimpseConfig config = GlimpseConfig.get();
 		boolean changed = false;
 		while (TOGGLE.wasPressed()) {
 			config.setEnabled(!config.enabled);

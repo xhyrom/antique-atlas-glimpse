@@ -15,7 +15,7 @@ public final class HudVisibility {
 		if (client == null) return false;
 		return shouldRender(
 			client.player != null && client.world != null,
-			GlimpseConfig.INSTANCE.enabled,
+			GlimpseConfig.get().enabled,
 			client.options.hudHidden,
 			client.currentScreen != null,
 			debugHudOpen

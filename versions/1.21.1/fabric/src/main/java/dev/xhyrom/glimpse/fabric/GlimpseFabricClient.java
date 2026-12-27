@@ -1,5 +1,6 @@
 package dev.xhyrom.glimpse.fabric;
 
+import dev.xhyrom.glimpse.GlimpseConfig;
 import dev.xhyrom.glimpse.api.HudLayers;
 import dev.xhyrom.glimpse.client.GlimpseKeybinds;
 import dev.xhyrom.glimpse.client.HudRenderer;
@@ -15,6 +16,7 @@ public final class GlimpseFabricClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		GlimpseConfig.get();
 		GlimpseKeybinds.init();
 		HudLayers.register(new SurfaceAtlasLayer());
 		HudRenderCallback.EVENT.register((context, counter) ->

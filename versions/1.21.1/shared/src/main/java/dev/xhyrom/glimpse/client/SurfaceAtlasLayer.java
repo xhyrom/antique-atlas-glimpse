@@ -62,7 +62,7 @@ public final class SurfaceAtlasLayer implements HudLayer {
 	@Override
 	public void render(HudLayerRenderContext context) {
 		drawTiles(context);
-		GlimpseConfig config = GlimpseConfig.INSTANCE;
+		GlimpseConfig config = GlimpseConfig.get();
 		if (config.showMarkers) drawMarkers(context);
 		if (config.showPlayers) drawFriends(context);
 	}
