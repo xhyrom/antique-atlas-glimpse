@@ -26,6 +26,7 @@ public final class HudLayers {
 	private static final List<HudLayer> LAYERS = new CopyOnWriteArrayList<>();
 	private static final Set<Identifier> FAILED = ConcurrentHashMap.newKeySet();
 	private static final Set<Identifier> FAILED_BADGES = ConcurrentHashMap.newKeySet();
+	private static volatile List<HudLayer> cachedSnapshot = List.of();
 
 	private HudLayers() {
 	}
@@ -37,6 +38,7 @@ public final class HudLayers {
 		FAILED.remove(layer.id());
 		FAILED_BADGES.remove(layer.id());
 		LAYERS.add(layer);
+		rebuildSnapshot();
 	}
 
 	public static void unregister(@Nullable Identifier id) {
@@ -44,12 +46,17 @@ public final class HudLayers {
 		LAYERS.removeIf(existing -> existing.id().equals(id));
 		FAILED.remove(id);
 		FAILED_BADGES.remove(id);
+		rebuildSnapshot();
+	}
+
+	private static void rebuildSnapshot() {
+		List<HudLayer> sorted = new ArrayList<>(LAYERS);
+		sorted.sort(Comparator.comparingInt(HudLayer::priority).reversed());
+		cachedSnapshot = List.copyOf(sorted);
 	}
 
 	public static List<HudLayer> snapshot() {
-		List<HudLayer> sorted = new ArrayList<>(LAYERS);
-		sorted.sort(Comparator.comparingInt(HudLayer::priority).reversed());
-		return List.copyOf(sorted);
+		return cachedSnapshot;
 	}
 
 	public static List<HudLayer> activeLayers(HudLayerContext context) {

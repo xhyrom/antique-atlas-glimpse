@@ -8,20 +8,10 @@ import dev.xhyrom.glimpse.api.HudViewport;
 import dev.xhyrom.glimpse.core.GlimpseConstants;
 import dev.xhyrom.glimpse.core.HudMath;
 import folk.sisby.antique_atlas.WorldAtlasData;
-import folk.sisby.antique_atlas.TileTexture;
 import folk.sisby.antique_atlas.gui.AtlasRenderer;
-import folk.sisby.antique_atlas.gui.tiles.SubTile;
-import folk.sisby.antique_atlas.gui.tiles.SubTileQuartet;
-import folk.sisby.antique_atlas.gui.tiles.TileRenderIterator;
 import folk.sisby.antique_atlas.util.DrawBatcher;
-import folk.sisby.antique_atlas.util.Rect;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
-
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * The default HUD layer: draws the explored Antique Atlas surface tiles around
@@ -29,6 +19,7 @@ import java.util.Map;
  */
 public final class SurfaceAtlasLayer implements HudLayer {
 	private static final int WHITE = 0xFFFFFFFF;
+	private final SurfaceTileCache tileCache = new SurfaceTileCache();
 
 	@Override
 	public Identifier id() {
@@ -47,18 +38,8 @@ public final class SurfaceAtlasLayer implements HudLayer {
 
 		HudViewport viewport = context.viewport();
 		int[] bounds = HudMath.visibleChunkBounds(viewport.playerX(), viewport.playerZ(), viewport.innerSize(), viewport.zoom());
-		TileRenderIterator iterator = new TileRenderIterator(atlas);
-		iterator.setStep(1);
-		iterator.setScope(new Rect(bounds[0], bounds[1], bounds[2], bounds[3]));
-
-		Map<TileTexture, List<SubTile>> grouped = new IdentityHashMap<>();
-		for (SubTileQuartet quartet : iterator) {
-			for (SubTile subtile : quartet) {
-				if (subtile == null || subtile.texture == null) continue;
-				grouped.computeIfAbsent(subtile.texture, ignored -> new ArrayList<>()).add(subtile.copy());
-			}
-		}
-		if (grouped.isEmpty()) return;
+		SurfaceTileCache.Batch[] batches = tileCache.get(atlas, bounds, System.nanoTime());
+		if (batches.length == 0) return;
 
 		MatrixStack matrices = context.drawContext().getMatrices();
 		context.map().push(matrices);
@@ -70,19 +51,15 @@ public final class SurfaceAtlasLayer implements HudLayer {
 				bounds[1] * (double) GlimpseConstants.TILE_BLOCKS,
 				0.0
 			);
-			for (Map.Entry<TileTexture, List<SubTile>> entry : grouped.entrySet()) {
-				try (DrawBatcher batcher = new DrawBatcher(matrices, null, entry.getKey().id(), 32, 48, AtlasRenderer.MAX_LIGHT, true)) {
-					for (SubTile subtile : entry.getValue()) {
-						int drawX = subtile.x * GlimpseConstants.SUBTILE_PIXELS;
-						int drawY = subtile.y * GlimpseConstants.SUBTILE_PIXELS;
-						batcher.add(
-							drawX, drawY, 0.0F,
-							GlimpseConstants.SUBTILE_PIXELS, GlimpseConstants.SUBTILE_PIXELS,
-							subtile.getTextureU() * GlimpseConstants.SUBTILE_PIXELS,
-							subtile.getTextureV() * GlimpseConstants.SUBTILE_PIXELS,
-							GlimpseConstants.SUBTILE_PIXELS, GlimpseConstants.SUBTILE_PIXELS,
-							WHITE
-						);
+			int size = GlimpseConstants.SUBTILE_PIXELS;
+			for (SurfaceTileCache.Batch batch : batches) {
+				try (DrawBatcher batcher = new DrawBatcher(matrices, null, batch.texture(), 32, 48, AtlasRenderer.MAX_LIGHT, true)) {
+					int[] xs = batch.xs();
+					int[] ys = batch.ys();
+					int[] us = batch.us();
+					int[] vs = batch.vs();
+					for (int i = 0; i < batch.count(); i++) {
+						batcher.add(xs[i], ys[i], 0.0F, size, size, us[i], vs[i], size, size, WHITE);
 					}
 				}
 			}

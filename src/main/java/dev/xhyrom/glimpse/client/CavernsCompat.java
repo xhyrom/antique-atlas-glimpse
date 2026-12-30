@@ -22,6 +22,7 @@ final class CavernsCompat {
 	private static boolean available;
 	private static Method isActive;
 	private static Method render;
+	private static Method renderInBounds;
 	private static Method badge;
 
 	private CavernsCompat() {
@@ -35,6 +36,12 @@ final class CavernsCompat {
 			Class<?> facade = Class.forName(FACADE);
 			isActive = facade.getMethod("isActive", MinecraftClient.class);
 			render = facade.getMethod("render", DrawContext.class, MinecraftClient.class);
+			try {
+				renderInBounds = facade.getMethod("renderInBounds", DrawContext.class, MinecraftClient.class,
+					double.class, double.class, double.class, double.class);
+			} catch (NoSuchMethodException ignored) {
+				renderInBounds = null;
+			}
 			badge = facade.getMethod("badge", MinecraftClient.class);
 			available = true;
 		} catch (ReflectiveOperationException | LinkageError e) {
@@ -54,12 +61,17 @@ final class CavernsCompat {
 		}
 	}
 
-	static void render(DrawContext context, @Nullable MinecraftClient client) {
+	static void render(DrawContext context, @Nullable MinecraftClient client,
+					   double minX, double minZ, double maxX, double maxZ) {
 		if (client == null) return;
 		resolve();
 		if (!available) return;
 		try {
-			render.invoke(null, context, client);
+			if (renderInBounds != null) {
+				renderInBounds.invoke(null, context, client, minX, minZ, maxX, maxZ);
+			} else {
+				render.invoke(null, context, client);
+			}
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
 			fail("rendering caves", e);
 		}

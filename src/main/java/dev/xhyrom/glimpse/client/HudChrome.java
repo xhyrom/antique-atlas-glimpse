@@ -5,6 +5,7 @@ import dev.xhyrom.glimpse.api.HudMapTransform;
 import dev.xhyrom.glimpse.core.GlimpseConstants;
 import dev.xhyrom.glimpse.core.HudLayout;
 import dev.xhyrom.glimpse.core.HudMath;
+import com.mojang.blaze3d.systems.RenderSystem;
 import folk.sisby.antique_atlas.gui.AtlasRenderer;
 import folk.sisby.antique_atlas.util.DrawBatcher;
 import net.minecraft.client.MinecraftClient;
@@ -32,6 +33,11 @@ final class HudChrome {
 
 	static void drawBackdrop(DrawContext context, HudLayout layout, HudMapTransform map) {
 		HudLayout.Rect inner = layout.inner();
+		Identifier cached = HudBackdrop.parchment(inner.width(), inner.height());
+		if (cached != null) {
+			context.drawTexture(cached, inner.x(), inner.y(), inner.width(), inner.height(), 0.0F, 0.0F, inner.width(), inner.height(), inner.width(), inner.height());
+			return;
+		}
 		int tile = GlimpseConstants.PARCHMENT_TILE;
 		for (int y = inner.y(); y < inner.bottom(); y += tile) {
 			int height = Math.min(tile, inner.bottom() - y);
@@ -44,6 +50,17 @@ final class HudChrome {
 
 	static void drawFrame(DrawContext context, HudLayout layout) {
 		HudLayout.Rect outer = layout.outer();
+		Identifier cached = HudBackdrop.frame(outer.width(), outer.height());
+		if (cached != null) {
+			RenderSystem.enableBlend();
+			RenderSystem.defaultBlendFunc();
+			try {
+				context.drawTexture(cached, outer.x(), outer.y(), outer.width(), outer.height(), 0.0F, 0.0F, outer.width(), outer.height(), outer.width(), outer.height());
+			} finally {
+				RenderSystem.disableBlend();
+			}
+			return;
+		}
 		int[] destX = {outer.x(), outer.x() + FRAME_SLICE, outer.right() - FRAME_SLICE, outer.right()};
 		int[] destY = {outer.y(), outer.y() + FRAME_SLICE, outer.bottom() - FRAME_SLICE, outer.bottom()};
 		int[] src = {0, FRAME_SLICE, FRAME_TEXTURE_SIZE - FRAME_SLICE, FRAME_TEXTURE_SIZE};

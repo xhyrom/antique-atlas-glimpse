@@ -3,6 +3,7 @@ package dev.xhyrom.glimpse.client;
 import dev.xhyrom.glimpse.api.HudLayerRenderContext;
 import dev.xhyrom.glimpse.api.HudViewport;
 import dev.xhyrom.glimpse.core.HudMath;
+import dev.xhyrom.glimpse.core.ThrottledCache;
 import folk.sisby.antique_atlas.AntiqueAtlas;
 import folk.sisby.antique_atlas.MarkerTexture;
 import folk.sisby.antique_atlas.WorldAtlasData;
@@ -16,6 +17,8 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -31,8 +34,16 @@ final class HudOverlays {
 	private static final float CLAMPED_ALPHA = 0.65F;
 	private static final int FRIEND_TINT = 0xFFB8D8FF;
 	private static final int FRIEND_TINT_CLAMPED = 0xBFB8D8FF;
+	private static final long MARKER_REFRESH_NANOS = 500_000_000L;
+	private static final ThrottledCache<MarkerSnapshot> MARKER_CACHE = new ThrottledCache<>(MARKER_REFRESH_NANOS);
 
 	private HudOverlays() {
+	}
+
+	private record MarkerEntry(double x, double z, MarkerTexture texture, float[] accent) {
+	}
+
+	private record MarkerSnapshot(WorldAtlasData atlas, boolean includeStructureMarkers, MarkerEntry[] entries) {
 	}
 
 	static void drawMarkers(HudLayerRenderContext context, boolean includeStructureMarkers) {
@@ -40,14 +51,14 @@ final class HudOverlays {
 		if (atlas == null) return;
 
 		HudViewport viewport = context.viewport();
-		Map<Landmark, MarkerTexture> markers = includeStructureMarkers ? atlas.getAllMarkers(1) : atlas.getEditableLandmarks();
-		for (Map.Entry<Landmark, MarkerTexture> entry : markers.entrySet()) {
-			Landmark landmark = entry.getKey();
-			BlockPos pos = landmark.get(LandmarkComponentTypes.POS);
-			if (pos == null) continue;
-
-			MarkerTexture texture = entry.getValue() == null ? MarkerTexture.DEFAULT : entry.getValue();
-			HudMath.Point point = context.map().project(pos.getX() + 0.5, pos.getZ() + 0.5);
+		long now = System.nanoTime();
+		MarkerSnapshot snapshot = MARKER_CACHE.get(now, () -> buildMarkerSnapshot(atlas, includeStructureMarkers));
+		if (snapshot.atlas() != atlas || snapshot.includeStructureMarkers() != includeStructureMarkers) {
+			MARKER_CACHE.invalidate();
+			snapshot = MARKER_CACHE.get(now, () -> buildMarkerSnapshot(atlas, includeStructureMarkers));
+		}
+		for (MarkerEntry entry : snapshot.entries()) {
+			HudMath.Point point = context.map().project(entry.x(), entry.z());
 			HudMath.ClampResult clamp = HudMath.clamp(
 				point,
 				viewport.innerX() + MARKER_INSET,
@@ -55,15 +66,28 @@ final class HudOverlays {
 				viewport.innerRight() - MARKER_INSET,
 				viewport.innerBottom() - MARKER_INSET
 			);
-			Integer color = landmark.get(LandmarkComponentTypes.COLOR);
-			float[] accent = color == null ? null : ColorUtil.componentsFromRgb(color);
 			float alpha = clamp.clamped() ? CLAMPED_ALPHA : 1.0F;
-			texture.draw(
+			entry.texture().draw(
 				context.drawContext().getMatrices(), null,
 				clamp.point().x(), clamp.point().y(), 0.0F,
-				MARKER_SCALE, 1, accent, 1.0F, alpha, AtlasRenderer.MAX_LIGHT
+				MARKER_SCALE, 1, entry.accent(), 1.0F, alpha, AtlasRenderer.MAX_LIGHT
 			);
 		}
+	}
+
+	private static MarkerSnapshot buildMarkerSnapshot(WorldAtlasData atlas, boolean includeStructureMarkers) {
+		Map<Landmark, MarkerTexture> markers = includeStructureMarkers ? atlas.getAllMarkers(1) : atlas.getEditableLandmarks();
+		List<MarkerEntry> entries = new ArrayList<>(markers.size());
+		for (Map.Entry<Landmark, MarkerTexture> entry : markers.entrySet()) {
+			Landmark landmark = entry.getKey();
+			BlockPos pos = landmark.get(LandmarkComponentTypes.POS);
+			if (pos == null) continue;
+			MarkerTexture texture = entry.getValue() == null ? MarkerTexture.DEFAULT : entry.getValue();
+			Integer color = landmark.get(LandmarkComponentTypes.COLOR);
+			float[] accent = color == null ? null : ColorUtil.componentsFromRgb(color);
+			entries.add(new MarkerEntry(pos.getX() + 0.5, pos.getZ() + 0.5, texture, accent));
+		}
+		return new MarkerSnapshot(atlas, includeStructureMarkers, entries.toArray(MarkerEntry[]::new));
 	}
 
 	static void drawFriends(HudLayerRenderContext context) {

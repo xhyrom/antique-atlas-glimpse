@@ -70,6 +70,19 @@ class HudLayersTest {
 	}
 
 	@Test
+	void snapshotIsReusedUntilLayersChange() {
+		HudLayers.register(layer("cached_a", 0, true, false, false));
+		List<HudLayer> first = HudLayers.snapshot();
+		List<HudLayer> second = HudLayers.snapshot();
+		assertTrue(first == second);
+
+		HudLayers.register(layer("cached_b", 5, true, false, false));
+		List<HudLayer> after = HudLayers.snapshot();
+		assertTrue(first != after);
+		assertEquals("cached_b", after.get(0).id().getPath());
+	}
+
+	@Test
 	void sameIdReplacesEarlierLayer() {
 		HudLayers.register(layer("x", 0, true, false, false));
 		HudLayers.register(layer("x", 10, true, false, false));

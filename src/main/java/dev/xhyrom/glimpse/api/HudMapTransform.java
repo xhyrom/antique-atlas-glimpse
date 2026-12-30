@@ -14,9 +14,14 @@ import java.util.Objects;
  */
 public final class HudMapTransform {
 	private final HudViewport viewport;
+	private final double cosRotation;
+	private final double sinRotation;
 
 	public HudMapTransform(HudViewport viewport) {
 		this.viewport = Objects.requireNonNull(viewport, "viewport");
+		double radians = Math.toRadians(viewport.rotationDegrees());
+		this.cosRotation = Math.cos(radians);
+		this.sinRotation = Math.sin(radians);
 	}
 
 	public HudViewport viewport() {
@@ -36,12 +41,11 @@ public final class HudMapTransform {
 	}
 
 	public HudMath.Point project(double worldX, double worldZ) {
-		HudMath.Point base = new HudMath.Point(
-			(worldX - viewport.playerX()) * viewport.zoom(),
-			(worldZ - viewport.playerZ()) * viewport.zoom()
-		);
-		HudMath.Point rotated = HudMath.rotate(base.x(), base.y(), viewport.rotationDegrees());
-		return new HudMath.Point(viewport.centerX() + rotated.x(), viewport.centerY() + rotated.y());
+		double dx = (worldX - viewport.playerX()) * viewport.zoom();
+		double dz = (worldZ - viewport.playerZ()) * viewport.zoom();
+		double x = dx * cosRotation - dz * sinRotation;
+		double y = dx * sinRotation + dz * cosRotation;
+		return new HudMath.Point(viewport.centerX() + x, viewport.centerY() + y);
 	}
 
 	/**
