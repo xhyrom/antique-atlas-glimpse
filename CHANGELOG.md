@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Pre-composed the HUD parchment backdrop and nine-slice frame into cached textures so rendering takes two draw calls per frame
+- Cached flat quad batches for visible surface atlas tiles across frames, refreshing at most once per second for newly surveyed chunks
+- Cached landmark marker snapshots (500 ms TTL) and sorted `HudLayers.snapshot()` lists instead of rebuilding them every frame
+- Precomputed rotation trigonometry once per frame in `HudMapTransform`
+- Passed visible world bounds to Antique Atlas: Caverns (`renderInBounds`, with fallback to `render`) to cull off-screen cave regions from the HUD
+
 ## 0.1.0
 
 - Added a live north-up minimap HUD in the top-right corner, drawn with Antique Atlas 4 tiles, markers and player arrow on the atlas parchment
