@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Batched marker, friend and player icon drawing and culled structure markers to the visible map area
+- Kept all waypoint markers (including global and non-editable ones) visible on the cave layer
+- Cached marker snapshots and friend snapshots, and reduced per-frame HUD allocations
+- Made surface tile caching version-driven with incremental chunks and rotation-aware bounds
+- Cached backdrop textures across resource reloads and saved config changes off the client tick
+
+
 ## 0.1.1
 
 - Pre-composed the HUD parchment backdrop and nine-slice frame into cached textures so rendering takes two draw calls per frame

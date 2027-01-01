@@ -2,23 +2,24 @@ package dev.xhyrom.glimpse.client;
 
 import dev.xhyrom.glimpse.api.HudLayerRenderContext;
 import dev.xhyrom.glimpse.api.HudViewport;
+import dev.xhyrom.glimpse.api.WorldAtlasAccess;
 import dev.xhyrom.glimpse.core.HudMath;
-import dev.xhyrom.glimpse.core.ThrottledCache;
+import dev.xhyrom.glimpse.core.MarkerPolicy;
+import dev.xhyrom.glimpse.core.MarkerSnapshotCache;
 import folk.sisby.antique_atlas.AntiqueAtlas;
 import folk.sisby.antique_atlas.MarkerTexture;
 import folk.sisby.antique_atlas.WorldAtlasData;
 import folk.sisby.antique_atlas.gui.AtlasRenderer;
-import folk.sisby.antique_atlas.util.ColorUtil;
 import folk.sisby.surveyor.PlayerSummary;
 import folk.sisby.surveyor.client.SurveyorClient;
 import folk.sisby.surveyor.landmark.Landmark;
 import folk.sisby.surveyor.landmark.component.LandmarkComponentTypes;
+import it.unimi.dsi.fastutil.Pair;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,15 +36,25 @@ final class HudOverlays {
 	private static final int FRIEND_TINT = 0xFFB8D8FF;
 	private static final int FRIEND_TINT_CLAMPED = 0xBFB8D8FF;
 	private static final long MARKER_REFRESH_NANOS = 500_000_000L;
-	private static final ThrottledCache<MarkerSnapshot> MARKER_CACHE = new ThrottledCache<>(MARKER_REFRESH_NANOS);
+	private static final MarkerSnapshotCache MARKER_CACHE = new MarkerSnapshotCache(MARKER_REFRESH_NANOS);
+	private static final MarkerBuilder MARKER_BUILDER = new MarkerBuilder();
 
 	private HudOverlays() {
 	}
 
-	private record MarkerEntry(double x, double z, MarkerTexture texture, float[] accent) {
-	}
+	private static final class MarkerBuilder implements MarkerSnapshotCache.Builder {
+		private WorldAtlasData atlas;
+		private boolean includeStructure;
 
-	private record MarkerSnapshot(WorldAtlasData atlas, boolean includeStructureMarkers, MarkerEntry[] entries) {
+		void prepare(WorldAtlasData atlas, boolean includeStructure) {
+			this.atlas = atlas;
+			this.includeStructure = includeStructure;
+		}
+
+		@Override
+		public void build(MarkerSnapshotCache.Snapshot snapshot) {
+			buildMarkerSnapshot(atlas, includeStructure, snapshot);
+		}
 	}
 
 	static void drawMarkers(HudLayerRenderContext context, boolean includeStructureMarkers) {
@@ -52,42 +63,107 @@ final class HudOverlays {
 
 		HudViewport viewport = context.viewport();
 		long now = System.nanoTime();
-		MarkerSnapshot snapshot = MARKER_CACHE.get(now, () -> buildMarkerSnapshot(atlas, includeStructureMarkers));
-		if (snapshot.atlas() != atlas || snapshot.includeStructureMarkers() != includeStructureMarkers) {
-			MARKER_CACHE.invalidate();
-			snapshot = MARKER_CACHE.get(now, () -> buildMarkerSnapshot(atlas, includeStructureMarkers));
+		MARKER_BUILDER.prepare(atlas, includeStructureMarkers);
+		MarkerSnapshotCache.Snapshot snapshot = MARKER_CACHE.get(now, atlas, includeStructureMarkers, MARKER_BUILDER);
+		if (snapshot.count == 0) return;
+
+		double radians = Math.toRadians(viewport.rotationDegrees());
+		double cos = Math.cos(radians);
+		double sin = Math.sin(radians);
+		double zoom = viewport.zoom();
+		double centerX = viewport.centerX();
+		double centerY = viewport.centerY();
+		double playerX = viewport.playerX();
+		double playerZ = viewport.playerZ();
+		double innerX = viewport.innerX();
+		double innerY = viewport.innerY();
+		double innerSize = viewport.innerSize();
+		double minX = innerX + MARKER_INSET;
+		double maxX = innerX + innerSize - MARKER_INSET;
+		double minY = innerY + MARKER_INSET;
+		double maxY = innerY + innerSize - MARKER_INSET;
+
+		try (GuiQuadBatcher batcher = new GuiQuadBatcher(context.drawContext().getMatrices())) {
+			for (int i = 0; i < snapshot.count; i++) {
+				double dx = (snapshot.x[i] - playerX) * zoom;
+				double dz = (snapshot.z[i] - playerZ) * zoom;
+				double screenX = centerX + dx * cos - dz * sin;
+				double screenY = centerY + dx * sin + dz * cos;
+				boolean structure = snapshot.structure[i];
+				boolean clamped = false;
+				if (structure) {
+					if (!MarkerPolicy.structureVisible(screenX, screenY, innerX, innerY, innerSize, innerSize, MARKER_INSET)) {
+						continue;
+					}
+				} else {
+					clamped = MarkerPolicy.waypointClamped(screenX, screenY, innerX, innerY, innerSize, innerSize, MARKER_INSET);
+					screenX = Math.max(minX, Math.min(maxX, screenX));
+					screenY = Math.max(minY, Math.min(maxY, screenY));
+				}
+				float alpha = clamped ? CLAMPED_ALPHA : 1.0F;
+				drawMarker(batcher, snapshot.textures[i], screenX, screenY, alpha, snapshot.accentRgb[i]);
+			}
 		}
-		for (MarkerEntry entry : snapshot.entries()) {
-			HudMath.Point point = context.map().project(entry.x(), entry.z());
-			HudMath.ClampResult clamp = HudMath.clamp(
-				point,
-				viewport.innerX() + MARKER_INSET,
-				viewport.innerY() + MARKER_INSET,
-				viewport.innerRight() - MARKER_INSET,
-				viewport.innerBottom() - MARKER_INSET
-			);
-			float alpha = clamp.clamped() ? CLAMPED_ALPHA : 1.0F;
-			entry.texture().draw(
-				context.drawContext().getMatrices(), null,
-				clamp.point().x(), clamp.point().y(), 0.0F,
-				MARKER_SCALE, 1, entry.accent(), 1.0F, alpha, AtlasRenderer.MAX_LIGHT
+	}
+
+	private static void drawMarker(GuiQuadBatcher batcher, MarkerTexture texture, double centerX, double centerY,
+								   float alpha, int accentRgb) {
+		if (texture == null) texture = MarkerTexture.DEFAULT;
+		int alphaInt = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
+		int mainArgb = (alphaInt << 24) | 0x00FFFFFF;
+		double x = centerX + texture.offsetX() * MARKER_SCALE;
+		double y = centerY + texture.offsetY() * MARKER_SCALE;
+		double width = texture.textureWidth() * MARKER_SCALE;
+		double height = texture.textureHeight() * MARKER_SCALE;
+		batcher.quad(
+			texture.id(), texture.fullTextureWidth(), texture.textureHeight(),
+			x, y, 0.0, width, height,
+			0.0, 0.0, texture.textureWidth(), texture.textureHeight(),
+			mainArgb
+		);
+		if (texture.accentId() != null && accentRgb >= 0) {
+			int accentArgb = (alphaInt << 24) | (accentRgb & 0x00FFFFFF);
+			batcher.quad(
+				texture.accentId(), texture.fullTextureWidth(), texture.textureHeight(),
+				x, y, 0.0, width, height,
+				0.0, 0.0, texture.textureWidth(), texture.textureHeight(),
+				accentArgb
 			);
 		}
 	}
 
-	private static MarkerSnapshot buildMarkerSnapshot(WorldAtlasData atlas, boolean includeStructureMarkers) {
-		Map<Landmark, MarkerTexture> markers = includeStructureMarkers ? atlas.getAllMarkers(1) : atlas.getEditableLandmarks();
-		List<MarkerEntry> entries = new ArrayList<>(markers.size());
-		for (Map.Entry<Landmark, MarkerTexture> entry : markers.entrySet()) {
-			Landmark landmark = entry.getKey();
-			BlockPos pos = landmark.get(LandmarkComponentTypes.POS);
-			if (pos == null) continue;
-			MarkerTexture texture = entry.getValue() == null ? MarkerTexture.DEFAULT : entry.getValue();
-			Integer color = landmark.get(LandmarkComponentTypes.COLOR);
-			float[] accent = color == null ? null : ColorUtil.componentsFromRgb(color);
-			entries.add(new MarkerEntry(pos.getX() + 0.5, pos.getZ() + 0.5, texture, accent));
+	private static void buildMarkerSnapshot(WorldAtlasData atlas, boolean includeStructure, MarkerSnapshotCache.Snapshot snapshot) {
+		if (atlas instanceof WorldAtlasAccess access) {
+			for (Map<Identifier, Pair<Landmark, MarkerTexture>> byId : access.glimpse$getLandmarkMarkers().values()) {
+				if (byId == null) continue;
+				for (Pair<Landmark, MarkerTexture> pair : byId.values()) {
+					if (pair != null) addMarker(snapshot, pair.left(), pair.right(), false);
+				}
+			}
+			if (includeStructure) {
+				for (Map.Entry<Landmark, MarkerTexture> entry : access.glimpse$getStructureMarkers().entrySet()) {
+					MarkerTexture texture = entry.getValue();
+					if (texture == null) continue;
+					if (1 >= texture.nearClip() && 1 <= texture.farClip()) {
+						addMarker(snapshot, entry.getKey(), texture, true);
+					}
+				}
+			}
+			return;
 		}
-		return new MarkerSnapshot(atlas, includeStructureMarkers, entries.toArray(MarkerEntry[]::new));
+		Map<Landmark, MarkerTexture> markers = includeStructure ? atlas.getAllMarkers(1) : atlas.getEditableLandmarks();
+		for (Map.Entry<Landmark, MarkerTexture> entry : markers.entrySet()) {
+			addMarker(snapshot, entry.getKey(), entry.getValue(), false);
+		}
+	}
+
+	private static void addMarker(MarkerSnapshotCache.Snapshot snapshot, Landmark landmark, MarkerTexture texture, boolean structure) {
+		if (landmark == null) return;
+		BlockPos pos = landmark.get(LandmarkComponentTypes.POS);
+		if (pos == null) return;
+		Integer color = landmark.get(LandmarkComponentTypes.COLOR);
+		int accentRgb = color == null ? -1 : (color & 0x00FFFFFF);
+		snapshot.add(pos.getX() + 0.5, pos.getZ() + 0.5, texture == null ? MarkerTexture.DEFAULT : texture, accentRgb, structure);
 	}
 
 	static void drawFriends(HudLayerRenderContext context) {
