@@ -8,11 +8,15 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 
 /**
  * Optional bridge to Antique Atlas: Caverns. Caverns is only referenced by
- * name so Glimpse builds, loads and runs without it.
+ * name so Glimpse builds, loads and runs without it. Resolved methods are
+ * unreflected to MethodHandles once to avoid reflective varargs and boxing on
+ * the per-frame HUD path.
  */
 final class CavernsCompat {
 	private static final Logger LOGGER = LogManager.getLogger("Antique Atlas: Glimpse");
@@ -20,10 +24,13 @@ final class CavernsCompat {
 
 	private static boolean resolved;
 	private static boolean available;
-	private static Method isActive;
-	private static Method render;
-	private static Method renderInBounds;
-	private static Method badge;
+	private static MethodHandle isActive;
+	private static MethodHandle render;
+	private static MethodHandle renderInBounds;
+	private static MethodHandle badge;
+	private static boolean activeFailureLogged;
+	private static boolean renderFailureLogged;
+	private static boolean badgeFailureLogged;
 
 	private CavernsCompat() {
 	}
@@ -34,15 +41,20 @@ final class CavernsCompat {
 		if (!FabricLoader.getInstance().isModLoaded("antique_atlas_caverns")) return;
 		try {
 			Class<?> facade = Class.forName(FACADE);
-			isActive = facade.getMethod("isActive", MinecraftClient.class);
-			render = facade.getMethod("render", DrawContext.class, MinecraftClient.class);
+			MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+			Method activeMethod = facade.getMethod("isActive", MinecraftClient.class);
+			Method renderMethod = facade.getMethod("render", DrawContext.class, MinecraftClient.class);
+			Method badgeMethod = facade.getMethod("badge", MinecraftClient.class);
+			isActive = lookup.unreflect(activeMethod);
+			render = lookup.unreflect(renderMethod);
+			badge = lookup.unreflect(badgeMethod);
 			try {
-				renderInBounds = facade.getMethod("renderInBounds", DrawContext.class, MinecraftClient.class,
+				Method boundsMethod = facade.getMethod("renderInBounds", DrawContext.class, MinecraftClient.class,
 					double.class, double.class, double.class, double.class);
+				renderInBounds = lookup.unreflect(boundsMethod);
 			} catch (NoSuchMethodException ignored) {
 				renderInBounds = null;
 			}
-			badge = facade.getMethod("badge", MinecraftClient.class);
 			available = true;
 		} catch (ReflectiveOperationException | LinkageError e) {
 			LOGGER.warn("[Antique Atlas: Glimpse] Installed Antique Atlas: Caverns has no compatible HUD bridge; staying on the surface map.", e);
@@ -54,9 +66,15 @@ final class CavernsCompat {
 		resolve();
 		if (!available) return false;
 		try {
-			return Boolean.TRUE.equals(isActive.invoke(null, client));
-		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			fail("checking whether to show caves", e);
+			return (boolean) isActive.invoke(client);
+		} catch (LinkageError e) {
+			disable("checking whether to show caves", e);
+			return false;
+		} catch (Throwable t) {
+			if (!activeFailureLogged) {
+				activeFailureLogged = true;
+				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while checking whether to show caves; retrying next frame.", t);
+			}
 			return false;
 		}
 	}
@@ -68,12 +86,17 @@ final class CavernsCompat {
 		if (!available) return;
 		try {
 			if (renderInBounds != null) {
-				renderInBounds.invoke(null, context, client, minX, minZ, maxX, maxZ);
+				renderInBounds.invoke(context, client, minX, minZ, maxX, maxZ);
 			} else {
-				render.invoke(null, context, client);
+				render.invoke(context, client);
 			}
-		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			fail("rendering caves", e);
+		} catch (LinkageError e) {
+			disable("rendering caves", e);
+		} catch (Throwable t) {
+			if (!renderFailureLogged) {
+				renderFailureLogged = true;
+				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while rendering caves; retrying next frame.", t);
+			}
 		}
 	}
 
@@ -82,14 +105,20 @@ final class CavernsCompat {
 		resolve();
 		if (!available) return null;
 		try {
-			return (Text) badge.invoke(null, client);
-		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			fail("building the cave badge", e);
+			return (Text) badge.invoke(client);
+		} catch (LinkageError e) {
+			disable("building the cave badge", e);
+			return null;
+		} catch (Throwable t) {
+			if (!badgeFailureLogged) {
+				badgeFailureLogged = true;
+				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while building the cave badge; hiding the badge.", t);
+			}
 			return null;
 		}
 	}
 
-	private static void fail(String phase, Throwable error) {
+	private static void disable(String phase, Throwable error) {
 		if (!available) return;
 		available = false;
 		LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while {}; staying on the surface map.", phase, error);
