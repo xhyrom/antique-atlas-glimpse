@@ -3,10 +3,9 @@ package dev.xhyrom.glimpse.client;
 import dev.xhyrom.glimpse.api.HudLayerRenderContext;
 import dev.xhyrom.glimpse.api.HudViewport;
 import dev.xhyrom.glimpse.api.WorldAtlasAccess;
-import dev.xhyrom.glimpse.core.HudMath;
+import dev.xhyrom.glimpse.core.FriendSnapshotCache;
 import dev.xhyrom.glimpse.core.MarkerPolicy;
 import dev.xhyrom.glimpse.core.MarkerSnapshotCache;
-import folk.sisby.antique_atlas.AntiqueAtlas;
 import folk.sisby.antique_atlas.MarkerTexture;
 import folk.sisby.antique_atlas.WorldAtlasData;
 import folk.sisby.antique_atlas.gui.AtlasRenderer;
@@ -16,10 +15,13 @@ import folk.sisby.surveyor.landmark.Landmark;
 import folk.sisby.surveyor.landmark.component.LandmarkComponentTypes;
 import it.unimi.dsi.fastutil.Pair;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,6 +40,7 @@ final class HudOverlays {
 	private static final long MARKER_REFRESH_NANOS = 500_000_000L;
 	private static final MarkerSnapshotCache MARKER_CACHE = new MarkerSnapshotCache(MARKER_REFRESH_NANOS);
 	private static final MarkerBuilder MARKER_BUILDER = new MarkerBuilder();
+	private static final FriendSnapshotCache FRIEND_CACHE = new FriendSnapshotCache(500_000_000L);
 
 	private HudOverlays() {
 	}
@@ -173,21 +176,45 @@ final class HudOverlays {
 
 		UUID selfUuid = SurveyorClient.getClientUuid();
 		HudViewport viewport = context.viewport();
-		for (Map.Entry<UUID, PlayerSummary> entry : AntiqueAtlas.getOrderedFriends().entrySet()) {
-			UUID uuid = entry.getKey();
-			PlayerSummary friend = entry.getValue();
-			if (!FriendFilter.isShown(uuid, selfUuid, friend, world.getRegistryKey())) continue;
+		List<FriendSnapshotCache.Entry> friends = FRIEND_CACHE.get(System.nanoTime(), world, () -> {
+			Map<UUID, PlayerSummary> online = SurveyorClient.getFriends();
+			if (online == null || online.isEmpty()) return List.of();
+			List<FriendSnapshotCache.Entry> entries = new ArrayList<>(online.size());
+			for (Map.Entry<UUID, PlayerSummary> entry : online.entrySet()) {
+				UUID uuid = entry.getKey();
+				PlayerSummary friend = entry.getValue();
+				if (!FriendFilter.isShown(uuid, selfUuid, friend, world.getRegistryKey())) continue;
+				entries.add(new FriendSnapshotCache.Entry(uuid, friend.pos().getX(), friend.pos().getZ()));
+			}
+			return List.copyOf(entries);
+		});
+		if (friends.isEmpty()) return;
 
-			HudMath.Point point = context.map().project(friend.pos().getX(), friend.pos().getZ());
-			HudMath.ClampResult clamp = HudMath.clamp(
-				point,
-				viewport.innerX() + FRIEND_INSET,
-				viewport.innerY() + FRIEND_INSET,
-				viewport.innerRight() - FRIEND_INSET,
-				viewport.innerBottom() - FRIEND_INSET
-			);
-			int argb = clamp.clamped() ? FRIEND_TINT_CLAMPED : FRIEND_TINT;
-			HudChrome.drawPlayerIcon(context.drawContext(), clamp.point().x(), clamp.point().y(), 0.0, FRIEND_SCALE, argb);
+		double radians = Math.toRadians(viewport.rotationDegrees());
+		double cos = Math.cos(radians);
+		double sin = Math.sin(radians);
+		double zoom = viewport.zoom();
+		double centerX = viewport.centerX();
+		double centerY = viewport.centerY();
+		double playerX = viewport.playerX();
+		double playerZ = viewport.playerZ();
+		double minX = viewport.innerX() + FRIEND_INSET;
+		double maxX = viewport.innerRight() - FRIEND_INSET;
+		double minY = viewport.innerY() + FRIEND_INSET;
+		double maxY = viewport.innerBottom() - FRIEND_INSET;
+		MatrixStack matrices = context.drawContext().getMatrices();
+		try (GuiQuadBatcher batcher = new GuiQuadBatcher(matrices)) {
+			for (FriendSnapshotCache.Entry friend : friends) {
+				double dx = (friend.x() - playerX) * zoom;
+				double dz = (friend.z() - playerZ) * zoom;
+				double screenX = centerX + dx * cos - dz * sin;
+				double screenY = centerY + dx * sin + dz * cos;
+				double clampedX = Math.max(minX, Math.min(maxX, screenX));
+				double clampedY = Math.max(minY, Math.min(maxY, screenY));
+				boolean clamped = clampedX != screenX || clampedY != screenY;
+				int argb = clamped ? FRIEND_TINT_CLAMPED : FRIEND_TINT;
+				HudChrome.drawPlayerIcon(batcher, matrices, clampedX, clampedY, 0.0, FRIEND_SCALE, argb);
+			}
 		}
 	}
 }
