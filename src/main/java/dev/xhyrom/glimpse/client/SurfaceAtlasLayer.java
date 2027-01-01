@@ -22,12 +22,14 @@ public final class SurfaceAtlasLayer implements HudLayer {
 	private static final SurfaceTileCache.TileVersionSource VERSIONS = new SurfaceTileCache.TileVersionSource() {
 		@Override
 		public int chunkVersion(WorldAtlasData atlas, long chunkKey) {
-			return atlas instanceof WorldAtlasVersions versions ? versions.glimpse$chunkVersion(chunkKey) : 0;
+			return atlas instanceof WorldAtlasVersions versions ? versions.glimpse$chunkVersion(chunkKey)
+				: (int) (System.nanoTime() / 1_000_000_000L);
 		}
 
 		@Override
 		public int structureVersion(WorldAtlasData atlas) {
-			return atlas instanceof WorldAtlasVersions versions ? versions.glimpse$structureVersion() : 0;
+			return atlas instanceof WorldAtlasVersions versions ? versions.glimpse$structureVersion()
+				: (int) (System.nanoTime() / 1_000_000_000L);
 		}
 	};
 
@@ -54,13 +56,16 @@ public final class SurfaceAtlasLayer implements HudLayer {
 		);
 		SurfaceTileCache.Batch[] batches = tileCache.get(atlas, bounds, System.nanoTime(), VERSIONS);
 		if (batches.length == 0) return;
+		int[] window = tileCache.windowBounds();
+		int originX = window != null ? window[0] : bounds[0];
+		int originZ = window != null ? window[1] : bounds[1];
 
 		MatrixStack matrices = context.drawContext().getMatrices();
 		context.map().push(matrices);
 		try {
 			matrices.translate(
-				bounds[0] * (double) GlimpseConstants.TILE_BLOCKS,
-				bounds[1] * (double) GlimpseConstants.TILE_BLOCKS,
+				originX * (double) GlimpseConstants.TILE_BLOCKS,
+				originZ * (double) GlimpseConstants.TILE_BLOCKS,
 				0.0
 			);
 			int size = GlimpseConstants.SUBTILE_PIXELS;

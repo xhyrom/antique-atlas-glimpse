@@ -38,22 +38,34 @@ public final class GlimpseKeybinds {
 		KeyBindingHelper.registerKeyBinding(ZOOM_IN);
 		KeyBindingHelper.registerKeyBinding(ZOOM_OUT);
 		ClientTickEvents.END_CLIENT_TICK.register(GlimpseKeybinds::tick);
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			if (!SAVE_DIRTY.get()) return;
+			try {
+				synchronized (GlimpseConfig.get()) {
+					GlimpseConfig.get().save();
+				}
+			} catch (RuntimeException e) {
+				LOGGER.warn("[Antique Atlas: Glimpse] Could not flush config on shutdown.", e);
+			}
+		}, "antique-atlas-glimpse-config-flush"));
 	}
 
 	private static void tick(MinecraftClient client) {
 		GlimpseConfig config = GlimpseConfig.get();
 		boolean changed = false;
-		while (TOGGLE.wasPressed()) {
-			config.setEnabled(!config.enabled);
-			changed = true;
-		}
-		while (ZOOM_IN.wasPressed()) {
-			config.setZoom(HudMath.zoomIn(config.safeZoom()));
-			changed = true;
-		}
-		while (ZOOM_OUT.wasPressed()) {
-			config.setZoom(HudMath.zoomOut(config.safeZoom()));
-			changed = true;
+		synchronized (config) {
+			while (TOGGLE.wasPressed()) {
+				config.setEnabled(!config.enabled);
+				changed = true;
+			}
+			while (ZOOM_IN.wasPressed()) {
+				config.setZoom(HudMath.zoomIn(config.safeZoom()));
+				changed = true;
+			}
+			while (ZOOM_OUT.wasPressed()) {
+				config.setZoom(HudMath.zoomOut(config.safeZoom()));
+				changed = true;
+			}
 		}
 		if (changed) {
 			scheduleSave();
@@ -71,7 +83,9 @@ public final class GlimpseKeybinds {
 		try {
 			while (SAVE_DIRTY.getAndSet(false)) {
 				try {
-					GlimpseConfig.get().save();
+					synchronized (GlimpseConfig.get()) {
+						GlimpseConfig.get().save();
+					}
 				} catch (RuntimeException e) {
 					LOGGER.warn("[Antique Atlas: Glimpse] Could not save config.", e);
 				}

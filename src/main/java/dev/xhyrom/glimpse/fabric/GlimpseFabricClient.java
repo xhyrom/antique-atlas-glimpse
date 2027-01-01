@@ -5,6 +5,7 @@ import dev.xhyrom.glimpse.api.HudLayers;
 import dev.xhyrom.glimpse.Glimpse;
 import dev.xhyrom.glimpse.client.CavernsHudLayer;
 import dev.xhyrom.glimpse.client.HudBackdrop;
+import dev.xhyrom.glimpse.client.HudChrome;
 import dev.xhyrom.glimpse.client.GlimpseKeybinds;
 import dev.xhyrom.glimpse.client.HudRenderer;
 import dev.xhyrom.glimpse.client.SurfaceAtlasLayer;
@@ -39,6 +40,7 @@ public final class GlimpseFabricClient implements ClientModInitializer {
 			@Override
 			public void reload(ResourceManager manager) {
 				HudBackdrop.reload();
+				HudChrome.resetOnReload();
 			}
 		});
 		LOGGER.info("[Antique Atlas: Glimpse] Initialized minimap HUD.");

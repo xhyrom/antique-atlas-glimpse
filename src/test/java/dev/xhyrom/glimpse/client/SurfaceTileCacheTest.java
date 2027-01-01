@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -170,4 +171,13 @@ class SurfaceTileCacheTest {
 		assertEquals(GRASS.id(), batches[0].texture());
 		assertTrue(batches[0].count() > 0);
 	}
+	@Test
+	void windowBoundsMatchBuiltScope() {
+		WorldAtlasData atlas = atlas();
+		SurfaceTileCache cache = new SurfaceTileCache();
+		StubVersions versions = new StubVersions();
+		cache.get(atlas, new int[]{0, 0, 1, 1}, 0L, versions);
+		assertArrayEquals(new int[]{-1, -1, 2, 2}, cache.windowBounds());
+	}
+
 }

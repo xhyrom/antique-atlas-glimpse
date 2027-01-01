@@ -37,6 +37,11 @@ public final class HudTextCache {
 		return coordWidth;
 	}
 
+	public void clear() {
+		coordValid = false;
+		badgeValid = false;
+	}
+
 	public String badge(Object key, int mapSize, String rawText, Measurer measurer) {
 		if (!badgeValid || badgeKey != key || badgeMapSize != mapSize || !badgeRaw.equals(rawText)) {
 			badgeKey = key;

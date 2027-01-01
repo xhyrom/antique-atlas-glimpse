@@ -48,11 +48,13 @@ final class CavernsCompat {
 			isActive = lookup.unreflect(activeMethod);
 			render = lookup.unreflect(renderMethod);
 			badge = lookup.unreflect(badgeMethod);
+			renderInBounds = null;
 			try {
 				Method boundsMethod = facade.getMethod("renderInBounds", DrawContext.class, MinecraftClient.class,
 					double.class, double.class, double.class, double.class);
-				renderInBounds = lookup.unreflect(boundsMethod);
-			} catch (NoSuchMethodException ignored) {
+				MethodHandle boundsHandle = lookup.unreflect(boundsMethod);
+				renderInBounds = boundsHandle;
+			} catch (ReflectiveOperationException | LinkageError ignored) {
 				renderInBounds = null;
 			}
 			available = true;
@@ -70,11 +72,14 @@ final class CavernsCompat {
 		} catch (LinkageError e) {
 			disable("checking whether to show caves", e);
 			return false;
-		} catch (Throwable t) {
+		} catch (RuntimeException e) {
 			if (!activeFailureLogged) {
 				activeFailureLogged = true;
-				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while checking whether to show caves; retrying next frame.", t);
+				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while checking whether to show caves; retrying next frame.", e);
 			}
+			return false;
+		} catch (Throwable t) {
+			if (t instanceof Error error) throw error;
 			return false;
 		}
 	}
@@ -92,11 +97,13 @@ final class CavernsCompat {
 			}
 		} catch (LinkageError e) {
 			disable("rendering caves", e);
-		} catch (Throwable t) {
+		} catch (RuntimeException e) {
 			if (!renderFailureLogged) {
 				renderFailureLogged = true;
-				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while rendering caves; retrying next frame.", t);
+				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while rendering caves; retrying next frame.", e);
 			}
+		} catch (Throwable t) {
+			if (t instanceof Error error) throw error;
 		}
 	}
 
@@ -109,11 +116,14 @@ final class CavernsCompat {
 		} catch (LinkageError e) {
 			disable("building the cave badge", e);
 			return null;
-		} catch (Throwable t) {
+		} catch (RuntimeException e) {
 			if (!badgeFailureLogged) {
 				badgeFailureLogged = true;
-				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while building the cave badge; hiding the badge.", t);
+				LOGGER.warn("[Antique Atlas: Glimpse] Antique Atlas: Caverns failed while building the cave badge; hiding the badge.", e);
 			}
+			return null;
+		} catch (Throwable t) {
+			if (t instanceof Error error) throw error;
 			return null;
 		}
 	}

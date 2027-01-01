@@ -39,6 +39,11 @@ final class SurfaceTileCache {
 	private final Long2IntOpenHashMap chunkVersions = new Long2IntOpenHashMap();
 	private Batch[] batches = new Batch[0];
 
+	int[] windowBounds() {
+		if (!windowValid) return null;
+		return new int[]{window[0], window[1], window[2], window[3]};
+	}
+
 	Batch[] get(WorldAtlasData atlas, int[] visibleBounds, long nowNanos, TileVersionSource versions) {
 		if (atlas != cachedAtlas) {
 			cachedAtlas = atlas;

@@ -17,7 +17,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
-final class HudChrome {
+public final class HudChrome {
 	private static final Identifier PARCHMENT = Glimpse.id("textures/gui/hud_parchment.png");
 	private static final Identifier FRAME = Glimpse.id("textures/gui/hud_frame.png");
 	private static final int FRAME_TEXTURE_SIZE = 24;
@@ -47,6 +47,13 @@ final class HudChrome {
 	};
 
 	private HudChrome() {
+	}
+
+	public static void resetOnReload() {
+		TEXT_CACHE.clear();
+		lastBadge = null;
+		lastBadgeRaw = "";
+		COMPASS_WIDTHS[0] = 0;
 	}
 
 	static void drawBackdrop(DrawContext context, HudLayout layout, HudMapTransform map) {
