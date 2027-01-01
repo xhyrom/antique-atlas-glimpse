@@ -19,9 +19,15 @@ public final class HudMapTransform {
 
 	public HudMapTransform(HudViewport viewport) {
 		this.viewport = Objects.requireNonNull(viewport, "viewport");
-		double radians = Math.toRadians(viewport.rotationDegrees());
-		this.cosRotation = Math.cos(radians);
-		this.sinRotation = Math.sin(radians);
+		double degrees = viewport.rotationDegrees();
+		if (degrees == 0.0) {
+			this.cosRotation = 1.0;
+			this.sinRotation = 0.0;
+		} else {
+			double radians = Math.toRadians(degrees);
+			this.cosRotation = Math.cos(radians);
+			this.sinRotation = Math.sin(radians);
+		}
 	}
 
 	public HudViewport viewport() {
@@ -31,7 +37,9 @@ public final class HudMapTransform {
 	public void push(MatrixStack matrices) {
 		matrices.push();
 		matrices.translate(viewport.centerX(), viewport.centerY(), 0.0);
-		matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) viewport.rotationDegrees()));
+		if (viewport.rotationDegrees() != 0.0) {
+			matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) viewport.rotationDegrees()));
+		}
 		matrices.scale((float) viewport.zoom(), (float) viewport.zoom(), 1.0F);
 		matrices.translate(-viewport.playerX(), -viewport.playerZ(), 0.0);
 	}
