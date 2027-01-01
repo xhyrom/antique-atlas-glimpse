@@ -7,10 +7,24 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class GlimpseKeybinds {
 	private static final String CATEGORY = "key.antique_atlas_glimpse.category";
+	private static final Logger LOGGER = LogManager.getLogger("Antique Atlas: Glimpse");
+	private static final ExecutorService SAVE_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "antique-atlas-glimpse-config");
+		thread.setDaemon(true);
+		return thread;
+	});
+	private static final AtomicBoolean SAVE_DIRTY = new AtomicBoolean();
+	private static final AtomicBoolean SAVE_RUNNING = new AtomicBoolean();
 
 	public static final KeyBinding TOGGLE = new KeyBinding("key.antique_atlas_glimpse.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
 	public static final KeyBinding ZOOM_IN = new KeyBinding("key.antique_atlas_glimpse.zoom_in", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_BRACKET, CATEGORY);
@@ -42,7 +56,31 @@ public final class GlimpseKeybinds {
 			changed = true;
 		}
 		if (changed) {
-			config.save();
+			scheduleSave();
+		}
+	}
+
+	private static void scheduleSave() {
+		SAVE_DIRTY.set(true);
+		if (SAVE_RUNNING.compareAndSet(false, true)) {
+			SAVE_EXECUTOR.execute(GlimpseKeybinds::runSaveLoop);
+		}
+	}
+
+	private static void runSaveLoop() {
+		try {
+			while (SAVE_DIRTY.getAndSet(false)) {
+				try {
+					GlimpseConfig.get().save();
+				} catch (RuntimeException e) {
+					LOGGER.warn("[Antique Atlas: Glimpse] Could not save config.", e);
+				}
+			}
+		} finally {
+			SAVE_RUNNING.set(false);
+			if (SAVE_DIRTY.get() && SAVE_RUNNING.compareAndSet(false, true)) {
+				SAVE_EXECUTOR.execute(GlimpseKeybinds::runSaveLoop);
+			}
 		}
 	}
 }
