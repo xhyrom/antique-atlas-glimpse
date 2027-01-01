@@ -5,11 +5,10 @@ import dev.xhyrom.glimpse.api.HudLayer;
 import dev.xhyrom.glimpse.api.HudLayerContext;
 import dev.xhyrom.glimpse.api.HudLayerRenderContext;
 import dev.xhyrom.glimpse.api.HudViewport;
+import dev.xhyrom.glimpse.api.WorldAtlasVersions;
 import dev.xhyrom.glimpse.core.GlimpseConstants;
 import dev.xhyrom.glimpse.core.HudMath;
 import folk.sisby.antique_atlas.WorldAtlasData;
-import folk.sisby.antique_atlas.gui.AtlasRenderer;
-import folk.sisby.antique_atlas.util.DrawBatcher;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 
@@ -18,12 +17,25 @@ import net.minecraft.util.Identifier;
  * the player. Markers and players are drawn by {@link HudOverlays}.
  */
 public final class SurfaceAtlasLayer implements HudLayer {
+	private static final Identifier ID = Glimpse.id("surface");
 	private static final int WHITE = 0xFFFFFFFF;
+	private static final SurfaceTileCache.TileVersionSource VERSIONS = new SurfaceTileCache.TileVersionSource() {
+		@Override
+		public int chunkVersion(WorldAtlasData atlas, long chunkKey) {
+			return atlas instanceof WorldAtlasVersions versions ? versions.glimpse$chunkVersion(chunkKey) : 0;
+		}
+
+		@Override
+		public int structureVersion(WorldAtlasData atlas) {
+			return atlas instanceof WorldAtlasVersions versions ? versions.glimpse$structureVersion() : 0;
+		}
+	};
+
 	private final SurfaceTileCache tileCache = new SurfaceTileCache();
 
 	@Override
 	public Identifier id() {
-		return Glimpse.id("surface");
+		return ID;
 	}
 
 	@Override
@@ -37,29 +49,34 @@ public final class SurfaceAtlasLayer implements HudLayer {
 		if (atlas == null) return;
 
 		HudViewport viewport = context.viewport();
-		int[] bounds = HudMath.visibleChunkBounds(viewport.playerX(), viewport.playerZ(), viewport.innerSize(), viewport.zoom());
-		SurfaceTileCache.Batch[] batches = tileCache.get(atlas, bounds, System.nanoTime());
+		int[] bounds = HudMath.visibleChunkBounds(
+			viewport.playerX(), viewport.playerZ(), viewport.innerSize(), viewport.zoom(), viewport.rotationDegrees()
+		);
+		SurfaceTileCache.Batch[] batches = tileCache.get(atlas, bounds, System.nanoTime(), VERSIONS);
 		if (batches.length == 0) return;
 
 		MatrixStack matrices = context.drawContext().getMatrices();
 		context.map().push(matrices);
 		try {
-			// The iterator's subtile grid starts at the scope's minimum chunk;
-			// shift it to world pixel coordinates before the map transform.
 			matrices.translate(
 				bounds[0] * (double) GlimpseConstants.TILE_BLOCKS,
 				bounds[1] * (double) GlimpseConstants.TILE_BLOCKS,
 				0.0
 			);
 			int size = GlimpseConstants.SUBTILE_PIXELS;
-			for (SurfaceTileCache.Batch batch : batches) {
-				try (DrawBatcher batcher = new DrawBatcher(matrices, null, batch.texture(), 32, 48, AtlasRenderer.MAX_LIGHT, true)) {
+			try (GuiQuadBatcher batcher = new GuiQuadBatcher(matrices)) {
+				for (SurfaceTileCache.Batch batch : batches) {
 					int[] xs = batch.xs();
 					int[] ys = batch.ys();
 					int[] us = batch.us();
 					int[] vs = batch.vs();
 					for (int i = 0; i < batch.count(); i++) {
-						batcher.add(xs[i], ys[i], 0.0F, size, size, us[i], vs[i], size, size, WHITE);
+						batcher.quad(
+							batch.texture(), 32, 48,
+							xs[i], ys[i], 0.0, size, size,
+							us[i], vs[i], size, size,
+							WHITE
+						);
 					}
 				}
 			}
