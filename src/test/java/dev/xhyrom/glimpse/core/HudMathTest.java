@@ -120,4 +120,35 @@ class HudMathTest {
 		assertEquals(0, HudMath.clampMargin(-5));
 		assertEquals(64, HudMath.clampMargin(999));
 	}
+	@Test
+	void rotationAwareBoundsAreTightForNorthUp() {
+		assertArrayEquals(new int[]{-4, -4, 4, 4}, HudMath.visibleChunkBounds(0.5, 0.5, 96, 1.0, 0.0));
+	}
+
+	@Test
+	void rotationAwareBoundsCoverRotatedCorners() {
+		double playerX = 1000.25;
+		double playerZ = -2000.75;
+		for (double size : new double[]{48, 96, 192}) {
+			for (double zoom : new double[]{0.5, 1.0, 3.0}) {
+				for (double angle : new double[]{0, 37, 45, 123, 180, 270}) {
+					int[] bounds = HudMath.visibleChunkBounds(playerX, playerZ, size, zoom, angle);
+					double half = size / 2.0;
+					double cos = Math.cos(Math.toRadians(angle));
+					double sin = Math.sin(Math.toRadians(angle));
+					for (double cx : new double[]{-half, half}) {
+						for (double cy : new double[]{-half, half}) {
+							double worldX = playerX + (cx * cos - cy * sin) / zoom;
+							double worldZ = playerZ + (cx * sin + cy * cos) / zoom;
+							int chunkX = (int) Math.floor(worldX / 16.0);
+							int chunkZ = (int) Math.floor(worldZ / 16.0);
+							assertTrue(chunkX >= bounds[0] && chunkX <= bounds[2], "chunkX out of bounds");
+							assertTrue(chunkZ >= bounds[1] && chunkZ <= bounds[3], "chunkZ out of bounds");
+						}
+					}
+				}
+			}
+		}
+	}
+
 }

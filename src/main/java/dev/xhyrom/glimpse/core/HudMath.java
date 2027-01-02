@@ -57,6 +57,17 @@ public final class HudMath {
 		return new int[]{minChunkX, minChunkZ, maxChunkX, maxChunkZ};
 	}
 
+	public static int[] visibleChunkBounds(double playerX, double playerZ, double mapSize, double zoom, double rotationDegrees) {
+		double radians = Math.toRadians(rotationDegrees);
+		double extent = Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians));
+		double radius = (mapSize / 2.0) * extent / zoom + GlimpseConstants.TILE_BLOCKS;
+		int minChunkX = (int) Math.floor((playerX - radius) / GlimpseConstants.TILE_BLOCKS);
+		int minChunkZ = (int) Math.floor((playerZ - radius) / GlimpseConstants.TILE_BLOCKS);
+		int maxChunkX = (int) Math.floor((playerX + radius) / GlimpseConstants.TILE_BLOCKS);
+		int maxChunkZ = (int) Math.floor((playerZ + radius) / GlimpseConstants.TILE_BLOCKS);
+		return new int[]{minChunkX, minChunkZ, maxChunkX, maxChunkZ};
+	}
+
 	public static double clampZoom(double zoom) {
 		if (Double.isNaN(zoom)) return GlimpseConstants.DEFAULT_ZOOM;
 		return Math.max(GlimpseConstants.MIN_ZOOM, Math.min(GlimpseConstants.MAX_ZOOM, zoom));

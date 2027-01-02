@@ -17,9 +17,11 @@ import org.jetbrains.annotations.Nullable;
  * underground, when Caverns is installed.
  */
 public final class CavernsHudLayer implements HudLayer {
+	private static final Identifier ID = Glimpse.id("caverns");
+
 	@Override
 	public Identifier id() {
-		return Glimpse.id("caverns");
+		return ID;
 	}
 
 	@Override
@@ -35,7 +37,10 @@ public final class CavernsHudLayer implements HudLayer {
 	@Override
 	public void render(HudLayerRenderContext context) {
 		HudViewport viewport = context.viewport();
-		double radius = (viewport.innerSize() / 2.0) * Math.sqrt(2.0) / viewport.zoom() + GlimpseConstants.TILE_BLOCKS;
+		double half = viewport.innerSize() / 2.0;
+		double radians = Math.toRadians(viewport.rotationDegrees());
+		double extent = Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians));
+		double radius = half * extent / viewport.zoom() + GlimpseConstants.TILE_BLOCKS;
 		MatrixStack matrices = context.drawContext().getMatrices();
 		context.map().push(matrices);
 		try {

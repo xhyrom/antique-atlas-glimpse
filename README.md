@@ -23,7 +23,7 @@ Antique Atlas 4 shows your map when you open the book. Glimpse keeps a piece of 
 
 The map stays north-up and the N/E/S/W letters stay put; the player arrow turns to show your facing. Set `rotate = true` to turn the map around you instead.
 
-Waypoints and structure markers clamp to the map edge when out of view, and other online players in the current dimension show up the same way. The HUD hides while a screen is open (inventory, chat, the atlas itself), with the debug screen (`F3`) and with the HUD hidden (`F1`).
+Waypoints and other online players clamp to the map edge when out of view. Structure markers appear only while they are inside the map, and are hidden on the cave layer. The HUD hides while a screen is open (inventory, chat, the atlas itself), with the debug screen (`F3`) and with the HUD hidden (`F1`).
 
 ## How do I use it?
 
